@@ -11,8 +11,6 @@
  * Learn more at https://developers.cloudflare.com/workers/
  */
 const BITNAMI_REPOSITORY_URL = 'https://charts.rancher.io';
-const DOCKER_REGISTRY = 'registry-1.docker.io';
-const MIRRIR_REGISTRY = 'docker.1ms.run';
 const MAX_VERSIONS_PER_CHART = 3;
 
 interface VersionBlock {
@@ -39,12 +37,27 @@ export default {
 		const response = await fetch(targetUrl, {
 			headers: headers,
 		})
-		const text = await response.text()
-		const filteredText = /\/index\.ya?ml$/.test(pathname) ? filterIndexContent(text) : text
-		const result = filteredText.replaceAll(DOCKER_REGISTRY, MIRRIR_REGISTRY)
-		return new Response(result);
+		if (request.method !== 'GET' || !isIndexRequest(pathname) || !response.ok) {
+			return response;
+		}
+		return createIndexResponse(await response.text(), response);
 	},
 } satisfies ExportedHandler<Env>;
+
+function isIndexRequest(pathname: string): boolean {
+	return /\/index\.ya?ml$/.test(pathname);
+}
+
+function createIndexResponse(content: string, upstream: Response): Response {
+	const headers = new Headers(upstream.headers);
+	headers.delete('content-length');
+	headers.delete('content-encoding');
+	return new Response(filterIndexContent(content), {
+		status: upstream.status,
+		statusText: upstream.statusText,
+		headers: headers,
+	});
+}
 
 function filterIndexContent(content: string): string {
 	const entriesStart = findEntriesStart(content);
@@ -98,7 +111,8 @@ function collectDeletedVersionRanges(content: string, entriesStart: number, entr
 }
 
 function parseVersionBlocks(content: string, start: number, end: number): VersionBlock[] {
-	const itemStart = /^ {2}- /gm;
+	// charts.rancher.io 的 index.yaml 中，chart 名缩进 2 空格，版本条目缩进 4 空格，条目标量字段缩进 6 空格
+	const itemStart = /^ {4}- /gm;
 	itemStart.lastIndex = start;
 	const blockStarts: number[] = [];
 	let itemMatch: RegExpExecArray | null;
@@ -106,7 +120,7 @@ function parseVersionBlocks(content: string, start: number, end: number): Versio
 		blockStarts.push(itemMatch.index);
 	}
 
-	const versionField = /^ {4}version:[ \t]*(\S+)[ \t]*$/gm;
+	const versionField = /^ {6}version:[ \t]*(\S+)[ \t]*$/gm;
 	return blockStarts.map((blockStart, index) => {
 		const blockEnd = index + 1 < blockStarts.length ? blockStarts[index + 1] : end;
 		versionField.lastIndex = blockStart;
