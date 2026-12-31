@@ -40,7 +40,7 @@ export default {
 		if (request.method !== 'GET' || !isIndexRequest(pathname) || !response.ok) {
 			return response;
 		}
-		return createIndexResponse(await response.text(), response, request);
+		return createIndexResponse(await response.text(), response);
 	},
 } satisfies ExportedHandler<Env>;
 
@@ -48,31 +48,17 @@ function isIndexRequest(pathname: string): boolean {
 	return /\/index\.ya?ml$/.test(pathname);
 }
 
-function createIndexResponse(content: string, upstream: Response, request: Request): Response {
+function createIndexResponse(content: string, upstream: Response): Response {
 	const headers = new Headers(upstream.headers);
 	headers.delete('content-length');
 	headers.delete('content-encoding');
 	headers.delete('etag');
 	headers.delete('last-modified');
-	const body = filterIndexContent(content);
-	if (!acceptsGzip(request)) {
-		return new Response(body, {
-			status: upstream.status,
-			statusText: upstream.statusText,
-			headers: headers,
-		});
-	}
-	headers.set('content-encoding', 'gzip');
-	headers.set('vary', 'Accept-Encoding');
-	return new Response(new Response(body).body!.pipeThrough(new CompressionStream('gzip')), {
+	return new Response(filterIndexContent(content), {
 		status: upstream.status,
 		statusText: upstream.statusText,
 		headers: headers,
 	});
-}
-
-function acceptsGzip(request: Request): boolean {
-	return request.headers.get('accept-encoding')?.includes('gzip') ?? false;
 }
 
 function filterIndexContent(content: string): string {
