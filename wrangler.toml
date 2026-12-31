@@ -1,7 +1,7 @@
 #:schema node_modules/wrangler/config-schema.json
-name = "cloudflare-bitnami-charts-proxy"
+name = "cloudflare-rancher-charts-proxy"
 main = "src/index.ts"
-compatibility_date = "2024-12-18"
+compatibility_date = "2026-12-31"
 compatibility_flags = ["nodejs_compat"]
 
 # Workers Logs
@@ -15,7 +15,6 @@ enabled = true
 # rather than the end user may result in better performance.
 # Docs: https://developers.cloudflare.com/workers/configuration/smart-placement/#smart-placement
 # [placement]
-mode = "smart"
 
 # Variable bindings. These are arbitrary, plaintext strings (similar to environment variables)
 # Docs:
